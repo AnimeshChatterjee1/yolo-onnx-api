@@ -1,0 +1,39 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      # CPU-only torch first, otherwise ultralytics drags in ~2 GB of CUDA libraries.
+      - name: Install dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements-dev.txt
+
+      - name: Export model
+        run: python scripts/export.py --weights yolov8n.pt --skip-int8
+
+      - name: Unit and API tests
+        run: pytest -q
+
+      - name: Build image
+        run: docker build --build-arg MODEL=yolov8n.onnx -t yolo-onnx-api .
+
+      - name: Smoke test the container
+        run: |
+          docker run -d --name api -p 8000:8000 yolo-onnx-api
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
+          curl -sf -F "image=@tests/data/bus.jpg;type=image/jpeg" localhost:8000/predict | tee out.json
+          grep -q '"label":"bus"' out.json
+          docker logs api

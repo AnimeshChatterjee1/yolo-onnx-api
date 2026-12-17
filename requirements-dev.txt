@@ -1,0 +1,6 @@
+-r requirements.txt
+ultralytics==8.4.244
+onnx==1.23.2
+onnxslim
+pytest==9.1.1
+httpx==0.29.0

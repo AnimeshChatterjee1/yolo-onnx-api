@@ -1,0 +1,5 @@
+*
+!app/
+!models/*.onnx
+!requirements.txt
+**/__pycache__
